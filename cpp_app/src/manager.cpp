@@ -1,14 +1,19 @@
 ﻿#include "manager.hpp"
+#include "exceptions.hpp"
 #include "validator.hpp"
 
 namespace taskflow {
 
-std::pair<bool, std::string> TaskManager::add_task(
-    const std::string& title,
-    int priority,
-    const std::vector<std::string>& tags) {
-    auto vr = validate_task_data(title, priority, tags);
-    if (!vr.ok) return {false, vr.message};
+TaskManager::TaskManager(Logger* logger) : logger_(logger) {}
+
+Task TaskManager::add_task(const std::string& title, int priority,
+                           const std::vector<std::string>& tags) {
+    try {
+        validate_task_data(title, priority, tags);
+    } catch (const std::exception& e) {
+        if (logger_) logger_->warning(std::string("Отклонено добавление: ") + e.what());
+        throw;
+    }
 
     Task t;
     t.id = next_id_++;
@@ -16,24 +21,29 @@ std::pair<bool, std::string> TaskManager::add_task(
     t.priority = static_cast<Priority>(priority);
     t.tags = tags;
     tasks_[t.id] = t;
-    return {true, "Задача добавлена"};
+    if (logger_) logger_->info("Создана задача id=" + std::to_string(t.id));
+    return t;
 }
 
-std::pair<bool, std::string> TaskManager::complete_task(int task_id) {
+void TaskManager::complete_task(int task_id) {
     auto it = tasks_.find(task_id);
-    if (it == tasks_.end())
-        return {false, "Задача с id=" + std::to_string(task_id) + " не найдена"};
+    if (it == tasks_.end()) {
+        if (logger_) logger_->warning("Не найдена задача id=" + std::to_string(task_id));
+        throw TaskNotFoundError("Задача с id=" + std::to_string(task_id) + " не найдена");
+    }
     it->second.is_done = true;
     it->second.status = Status::DONE;
-    return {true, "Задача выполнена"};
+    if (logger_) logger_->info("Задача id=" + std::to_string(task_id) + " выполнена");
 }
 
-std::pair<bool, std::string> TaskManager::delete_task(int task_id) {
+void TaskManager::delete_task(int task_id) {
     auto it = tasks_.find(task_id);
-    if (it == tasks_.end())
-        return {false, "Задача с id=" + std::to_string(task_id) + " не найдена"};
+    if (it == tasks_.end()) {
+        if (logger_) logger_->warning("Не найдена задача id=" + std::to_string(task_id));
+        throw TaskNotFoundError("Задача с id=" + std::to_string(task_id) + " не найдена");
+    }
     tasks_.erase(it);
-    return {true, "Задача удалена"};
+    if (logger_) logger_->info("Задача id=" + std::to_string(task_id) + " удалена");
 }
 
 std::vector<Task> TaskManager::get_all_tasks() const {
