@@ -1,10 +1,9 @@
-﻿"""Модуль логирования TaskFlow (Python)."""
-
+﻿"""Логгер-подписчик на EventBus (Python)."""
 from datetime import datetime
 from pathlib import Path
+from .events import EventBus
 
 MAX_LOG_BYTES = 50 * 1024
-
 
 class Logger:
     def __init__(self, log_path: str = "logs/taskflow.log") -> None:
@@ -34,3 +33,8 @@ class Logger:
 
     def error(self, message: str) -> None:
         self._write("ERROR", message)
+
+    def subscribe(self, bus: EventBus) -> None:
+        bus.subscribe("task_added", lambda p: self.info(f"task_added: {p}"))
+        bus.subscribe("task_completed", lambda p: self.info(f"task_completed: {p}"))
+        bus.subscribe("task_deleted", lambda p: self.info(f"task_deleted: {p}"))
