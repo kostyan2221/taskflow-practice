@@ -4,6 +4,7 @@
 #include <optional>
 #include <string>
 #include <vector>
+#include "contracts.hpp"
 #include "logger.hpp"
 #include "models.hpp"
 
@@ -11,7 +12,7 @@ namespace taskflow {
 
 class TaskManager {
 public:
-    explicit TaskManager(Logger* logger = nullptr);
+    explicit TaskManager(Logger* logger = nullptr, IStorage* storage = nullptr);
 
     Task add_task(const std::string& title, int priority,
                   const std::vector<std::string>& tags = {});
@@ -23,9 +24,12 @@ public:
     std::optional<Task> get_by_id(int task_id) const;
 
 private:
+    void save();
+
     std::map<int, Task> tasks_;
     int next_id_ = 1;
     Logger* logger_;
+    IStorage* storage_;
 };
 
 }  // namespace taskflow

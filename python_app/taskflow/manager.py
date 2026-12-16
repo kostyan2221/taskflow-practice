@@ -1,4 +1,4 @@
-﻿"""Менеджер задач TaskFlow (Python): исключения и логирование."""
+﻿"""Менеджер задач TaskFlow (Python) с хранилищем и логгером."""
 
 from typing import Dict, List, Optional
 from .exceptions import TaskNotFoundError
@@ -8,10 +8,20 @@ from .validator import validate_task_data
 
 
 class TaskManager:
-    def __init__(self, logger: Optional[Logger] = None) -> None:
-        self._tasks: Dict[int, Task] = {}
-        self._next_id: int = 1
+    def __init__(self, storage=None, logger: Optional[Logger] = None) -> None:
+        self._storage = storage
         self._logger = logger or Logger()
+        if storage is not None:
+            loaded = storage.load_all()
+            self._tasks: Dict[int, Task] = {t.id: t for t in loaded}
+            self._next_id = max(self._tasks.keys(), default=0) + 1
+        else:
+            self._tasks = {}
+            self._next_id = 1
+
+    def _save(self) -> None:
+        if self._storage is not None:
+            self._storage.save_all(list(self._tasks.values()))
 
     def add_task(self, title: str, priority: int,
                  tags: Optional[List[str]] = None) -> Task:
@@ -19,29 +29,32 @@ class TaskManager:
         try:
             validate_task_data(title, priority, tags)
         except Exception as e:
-            self._logger.warning(f"Отклонено добавление задачи: {e}")
+            self._logger.warning(f"Отклонено добавление: {e}")
             raise
         task = Task(id=self._next_id, title=title.strip(),
                     priority=Priority(priority), tags=list(tags))
         self._tasks[task.id] = task
         self._next_id += 1
+        self._save()
         self._logger.info(f"Создана задача id={task.id} '{task.title}'")
         return task
 
     def complete_task(self, task_id: int) -> None:
         t = self._tasks.get(task_id)
         if t is None:
-            self._logger.warning(f"Попытка завершить несуществующую задачу id={task_id}")
+            self._logger.warning(f"Не найдена задача id={task_id}")
             raise TaskNotFoundError(f"Задача с id={task_id} не найдена")
         t.is_done = True
         t.status = Status.DONE
+        self._save()
         self._logger.info(f"Задача id={task_id} выполнена")
 
     def delete_task(self, task_id: int) -> None:
         if task_id not in self._tasks:
-            self._logger.warning(f"Попытка удалить несуществующую задачу id={task_id}")
+            self._logger.warning(f"Не найдена задача id={task_id}")
             raise TaskNotFoundError(f"Задача с id={task_id} не найдена")
         del self._tasks[task_id]
+        self._save()
         self._logger.info(f"Задача id={task_id} удалена")
 
     def get_all_tasks(self) -> List[Task]:
