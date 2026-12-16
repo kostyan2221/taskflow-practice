@@ -1,4 +1,4 @@
-﻿"""Composition Root TaskFlow (Python)."""
+﻿from taskflow.analytics import Analytics
 from taskflow.cli import CLIController
 from taskflow.events import EventBus
 from taskflow.logger import Logger
@@ -11,6 +11,11 @@ def main() -> None:
     bus = EventBus()
     logger = Logger("logs/taskflow.log")
     logger.subscribe(bus)
+
+    analytics = Analytics()
+    bus.subscribe("task_added", analytics.on_created)
+    bus.subscribe("task_completed", analytics.on_completed)
+    bus.subscribe("task_deleted", analytics.on_deleted)
 
     manager = TaskManager(storage=storage, bus=bus)
 
